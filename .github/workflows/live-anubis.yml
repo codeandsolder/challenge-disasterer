@@ -47,7 +47,7 @@ jobs:
 
       - name: Resolve native quarantined Rust
         id: compiler
-        uses: codeandsolder/ci-workflows/.github/actions/resolve-rust-toolchain@e729629bbe50587a859aecc7da8d606878490e88 # main
+        uses: codeandsolder/ci-workflows/.github/actions/resolve-rust-toolchain@6aa61ce68db7fd51373626c15e9cefd7d96404b9 # main
 
       - name: Set up Rust
         run: |
@@ -56,7 +56,7 @@ jobs:
           rustup target add wasm32-unknown-unknown
 
       - name: Setup canonical sccache
-        uses: codeandsolder/ci-workflows/.github/actions/setup-sccache@e729629bbe50587a859aecc7da8d606878490e88 # main
+        uses: codeandsolder/ci-workflows/.github/actions/setup-sccache@6aa61ce68db7fd51373626c15e9cefd7d96404b9 # main
         with:
           rust-toolchain: "${{ steps.compiler.outputs.channel }}"
 
@@ -90,13 +90,13 @@ jobs:
 
       - name: Finalize canonical sccache
         if: always()
-        uses: codeandsolder/ci-workflows/.github/actions/finalize-sccache@e729629bbe50587a859aecc7da8d606878490e88 # main
+        uses: codeandsolder/ci-workflows/.github/actions/finalize-sccache@6aa61ce68db7fd51373626c15e9cefd7d96404b9 # main
 
   merge-gate:
     name: Application live compatibility merge gate
     needs: [live-anubis-e2e]
     if: ${{ always() }}
-    uses: codeandsolder/ci-workflows/.github/workflows/merge-gate.yml@d6ee0df0ca3448ca7e21a2db7689b03b6d41210b # main
+    uses: codeandsolder/ci-workflows/.github/workflows/merge-gate.yml@6aa61ce68db7fd51373626c15e9cefd7d96404b9 # main
     with:
       needs-json: ${{ toJSON(needs) }}
       expected-results: |
