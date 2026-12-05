@@ -10,7 +10,7 @@ permissions:
 jobs:
   cpu-only:
     name: Pinned-nightly CPU-only service
-    uses: codeandsolder/ci-workflows/.github/workflows/rust-sccache.yml@877a91d0f5d259eea5811823351df1fed4a8f738 # main
+    uses: codeandsolder/ci-workflows/.github/workflows/rust-sccache.yml@d54701e3c63c0dff9ab2060f2b5aeb3585c245d2 # main
     with:
       validation-tier: release
       rustflags: ""
@@ -22,7 +22,7 @@ jobs:
 
   historical-baseline:
     name: Standalone benchmark tools (release-only)
-    uses: codeandsolder/ci-workflows/.github/workflows/rust-sccache.yml@877a91d0f5d259eea5811823351df1fed4a8f738 # main
+    uses: codeandsolder/ci-workflows/.github/workflows/rust-sccache.yml@d54701e3c63c0dff9ab2060f2b5aeb3585c245d2 # main
     with:
       validation-tier: release
       rustflags: ""
