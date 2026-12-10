@@ -477,6 +477,12 @@ async fn friendlycaptcha_gpu_auto_forced_and_cpu_fallback_http() -> anyhow::Resu
     header[15] = 128;
     header[24..32].copy_from_slice(b"nonce123");
     let puzzle = format!("fixture.{}", STANDARD.encode(header));
+    // Dedicated Anubis and general Friendly GPU workers must coexist on the
+    // same live WGPU device, not merely pass isolated kernel tests.
+    let anubis_challenge = anubis::Challenge {
+        data: "x".repeat(128),
+        difficulty: 2,
+    };
     let (anubis_before_ms, anubis_after) = {
         let state = Arc::new(
             AppState::initialize(Config {
@@ -507,12 +513,6 @@ async fn friendlycaptcha_gpu_auto_forced_and_cpu_fallback_http() -> anyhow::Resu
             friendly["implementations"],
             serde_json::json!(["auto", "safe", "wgpu"])
         );
-        // Dedicated Anubis and general Friendly GPU workers must coexist on the
-        // same live WGPU device, not merely pass isolated kernel tests.
-        let anubis_challenge = anubis::Challenge {
-            data: "x".repeat(128),
-            difficulty: 2,
-        };
         let Json(anubis_before) = solve(
             State(state.clone()),
             Json(SolveRequest {
