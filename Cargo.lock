@@ -494,7 +494,7 @@ dependencies = [
  "challenge-protocols",
  "challenge-solvers",
  "clap",
- "hashwx 0.1.0 (git+https://github.com/codeandsolder/hashwx-rs?rev=cbee7de3d3b69a6575861e015e1bc5697fdd27c5)",
+ "hashwx",
  "num-bigint 0.5.1",
  "pbkdf2",
  "rayon",
@@ -522,7 +522,7 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "cudarc",
- "hashwx 0.1.0 (git+https://github.com/codeandsolder/hashwx-rs?rev=b46b378410cccc6eda25be6e2d88d106247238d9)",
+ "hashwx",
  "hex",
  "serde",
  "tracing",
@@ -542,7 +542,7 @@ dependencies = [
  "challenge-solvers",
  "equix",
  "getrandom 0.4.3",
- "hashwx 0.1.0 (git+https://github.com/codeandsolder/hashwx-rs?rev=b46b378410cccc6eda25be6e2d88d106247238d9)",
+ "hashwx",
  "hex",
  "itoa",
  "num-traits",
@@ -1291,18 +1291,6 @@ dependencies = [
 name = "hashwx"
 version = "0.1.0"
 source = "git+https://github.com/codeandsolder/hashwx-rs?rev=b46b378410cccc6eda25be6e2d88d106247238d9#b46b378410cccc6eda25be6e2d88d106247238d9"
-dependencies = [
- "arrayvec",
- "blake2",
- "dynasm",
- "dynasmrt",
- "rand_core",
-]
-
-[[package]]
-name = "hashwx"
-version = "0.1.0"
-source = "git+https://github.com/codeandsolder/hashwx-rs?rev=cbee7de3d3b69a6575861e015e1bc5697fdd27c5#cbee7de3d3b69a6575861e015e1bc5697fdd27c5"
 dependencies = [
  "arrayvec",
  "blake2",
