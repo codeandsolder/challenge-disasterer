@@ -184,6 +184,10 @@ mod tests {
     }
 
     #[tokio::test]
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "The spawned waiter must remain live while queue state is observed, then be cancelled and joined; moving its construction or dropping it early changes the test"
+    )]
     async fn canceling_a_waiter_releases_its_count_and_memory() -> anyhow::Result<()> {
         let admission = Arc::new(KdfAdmission::default());
         let cpu = Arc::new(Semaphore::new(0));
@@ -204,8 +208,7 @@ mod tests {
             ready.await?;
             assert_eq!(admission.count(), 1);
             job.abort();
-            let joined = job.await;
-            assert!(joined.is_err_and(|error| error.is_cancelled()));
+            assert!(job.await.is_err_and(|error| error.is_cancelled()));
         }
         assert_eq!(admission.count(), 0);
         assert_eq!(memory.available_permits(), 16);

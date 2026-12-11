@@ -256,6 +256,10 @@ async fn gpu_worker_releases_permit_before_reply() -> anyhow::Result<()> {
 /// actual public /stats schema while a different GPU family holds the gate.
 #[cfg(feature = "gpu")]
 #[tokio::test]
+#[expect(
+    clippy::significant_drop_tightening,
+    reason = "The spawned waiter must remain live while queue state is observed, then be cancelled and joined; moving its construction or dropping it early changes the test"
+)]
 async fn gpu_queue_stats_include_semaphore_waiters_and_cancellations() -> anyhow::Result<()> {
     let state = Arc::new(
         AppState::initialize(Config {
@@ -297,8 +301,7 @@ async fn gpu_queue_stats_include_semaphore_waiters_and_cancellations() -> anyhow
             serde_json::json!({})
         );
         waiter.abort();
-        let joined = waiter.await;
-        assert!(joined.is_err_and(|error| error.is_cancelled()));
+        assert!(waiter.await.is_err_and(|error| error.is_cancelled()));
     }
     assert_eq!(state.gpu_admission.snapshot().waiting_requests, 0);
     drop(active);

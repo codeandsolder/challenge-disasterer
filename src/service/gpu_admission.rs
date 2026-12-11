@@ -245,6 +245,10 @@ mod tests {
     }
 
     #[tokio::test]
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "The spawned waiter must remain live while queue state is observed, then be cancelled and joined; moving its construction or dropping it early changes the test"
+    )]
     async fn tracks_all_families_and_cancellation() -> anyhow::Result<()> {
         let gate = GpuAdmission::new();
         assert_eq!(gate.snapshot().running_requests, 0);
@@ -264,8 +268,7 @@ mod tests {
                 1
             );
             hashx.abort();
-            let joined = hashx.await;
-            assert!(joined.is_err_and(|error| error.is_cancelled()));
+            assert!(hashx.await.is_err_and(|error| error.is_cancelled()));
             friendly
         };
         wait_for_depth(&gate, 1).await?;
