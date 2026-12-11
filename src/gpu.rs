@@ -214,7 +214,10 @@ impl GpuSolver {
                 pass.dispatch_workgroups(wgs, 1, 1);
             }
             encoder.copy_buffer_to_buffer(&self.out_buf, 0, &self.staging, 0, 48);
-            let submission = self.queue.submit([encoder.finish()]);
+            let submission = self
+                .queue
+                .submit([encoder.finish()])
+                .context("GPU command submission failed")?;
             self.device.poll(wgpu::PollType::Wait {
                 submission_index: Some(submission),
                 timeout: None,

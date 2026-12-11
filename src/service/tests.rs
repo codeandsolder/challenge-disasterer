@@ -13,26 +13,25 @@ use axum::{Json, extract::State, http::StatusCode};
 async fn real_http_server_timing_covers_extraction_and_compute() -> anyhow::Result<()> {
     use axum::{Router, middleware, routing::post};
 
-    let state = Arc::new(
-        AppState::initialize(Config {
-            cpu_workers: 2,
-            cpu_workers_per_request: 1,
-            kdf_memory_budget_mib: Some(128),
-            cpu_calibration_hashes: 8_192,
-            #[cfg(feature = "gpu")]
-            gpu_calibration_hashes: 8_192,
-            gpu_enabled: false,
-            gpu_policy: GpuPolicy::CpuOnly,
-            routing_calibration: None,
-        })
-        .await?,
-    );
     let app = Router::new()
         .route(
             "/solve",
             post(super::solve_instrumented).layer(middleware::from_fn(super::mark_request_ingress)),
         )
-        .with_state(state);
+        .with_state(Arc::new(
+            AppState::initialize(Config {
+                cpu_workers: 2,
+                cpu_workers_per_request: 1,
+                kdf_memory_budget_mib: Some(128),
+                cpu_calibration_hashes: 8_192,
+                #[cfg(feature = "gpu")]
+                gpu_calibration_hashes: 8_192,
+                gpu_enabled: false,
+                gpu_policy: GpuPolicy::CpuOnly,
+                routing_calibration: None,
+            })
+            .await?,
+        ));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let address = listener.local_addr()?;
     let server = tokio::spawn(async move { axum::serve(listener, app).await });
@@ -92,94 +91,96 @@ async fn real_http_server_timing_covers_extraction_and_compute() -> anyhow::Resu
 /// must map to 400 without spending compute; genuine search exhaustion is 503.
 #[tokio::test]
 async fn classic_http_bad_request_vs_backend_failure() -> anyhow::Result<()> {
-    let state = Arc::new(
-        AppState::initialize(Config {
-            cpu_workers: 2,
-            cpu_workers_per_request: 1,
-            kdf_memory_budget_mib: Some(128),
-            cpu_calibration_hashes: 8_192,
-            #[cfg(feature = "gpu")]
-            gpu_calibration_hashes: 8_192,
-            gpu_enabled: false,
-            gpu_policy: GpuPolicy::CpuOnly,
-            routing_calibration: None,
-        })
-        .await?,
-    );
-    let malformed = [
-        ("cerberus", serde_json::json!({})),
-        (
-            "goaway",
-            serde_json::json!({"challenge": "bad", "difficulty": 1}),
-        ),
-        (
-            "capjs",
-            serde_json::json!({"token": "x", "format": 2,
-                "challenges": [
-                    {"protocol": "rsw", "payload": {"N": "11", "x": "2", "t": 1}},
-                    {"protocol": "sha256-pow", "payload": {"salt": "x", "target": "wrong"}}
-                ]
-            }),
-        ),
-        (
-            "mcaptcha",
-            serde_json::json!({"config": {
+    let exhausted = {
+        let state = Arc::new(
+            AppState::initialize(Config {
+                cpu_workers: 2,
+                cpu_workers_per_request: 1,
+                kdf_memory_budget_mib: Some(128),
+                cpu_calibration_hashes: 8_192,
+                #[cfg(feature = "gpu")]
+                gpu_calibration_hashes: 8_192,
+                gpu_enabled: false,
+                gpu_policy: GpuPolicy::CpuOnly,
+                routing_calibration: None,
+            })
+            .await?,
+        );
+        let malformed = [
+            ("cerberus", serde_json::json!({})),
+            (
+                "goaway",
+                serde_json::json!({"challenge": "bad", "difficulty": 1}),
+            ),
+            (
+                "capjs",
+                serde_json::json!({"token": "x", "format": 2,
+                    "challenges": [
+                        {"protocol": "rsw", "payload": {"N": "11", "x": "2", "t": 1}},
+                        {"protocol": "sha256-pow", "payload": {"salt": "x", "target": "wrong"}}
+                    ]
+                }),
+            ),
+            (
+                "mcaptcha",
+                serde_json::json!({"config": {
             "string": "x", "salt": "s", "difficulty_factor": 0
         }, "key": "k"}),
-        ),
-        (
-            "haphash",
-            serde_json::json!({"prefix": "p", "difficulty": 65}),
-        ),
-        (
-            "altcha",
-            serde_json::json!({"parameters": {
-                "algorithm": "SCRYPT", "cost": 15, "keyLength": 16,
-                "keyPrefix": "", "nonce": "00", "salt": "00"
-            }}),
-        ),
-        ("linear", serde_json::json!({"seed": "bad"})),
-        ("friendlycaptcha", serde_json::json!("not a valid puzzle")),
-        (
-            "tor-hs-v1",
-            serde_json::json!({"blinded_id": "bad", "seed_b64": "bad", "effort": 1}),
-        ),
-        ("pow-bot-deterrent", serde_json::json!("not base64")),
-    ];
-    for (solver, challenge) in malformed {
-        let outcome = super::http::solve(
-            State(state.clone()),
+            ),
+            (
+                "haphash",
+                serde_json::json!({"prefix": "p", "difficulty": 65}),
+            ),
+            (
+                "altcha",
+                serde_json::json!({"parameters": {
+                    "algorithm": "SCRYPT", "cost": 15, "keyLength": 16,
+                    "keyPrefix": "", "nonce": "00", "salt": "00"
+                }}),
+            ),
+            ("linear", serde_json::json!({"seed": "bad"})),
+            ("friendlycaptcha", serde_json::json!("not a valid puzzle")),
+            (
+                "tor-hs-v1",
+                serde_json::json!({"blinded_id": "bad", "seed_b64": "bad", "effort": 1}),
+            ),
+            ("pow-bot-deterrent", serde_json::json!("not base64")),
+        ];
+        for (solver, challenge) in malformed {
+            let outcome = super::http::solve(
+                State(state.clone()),
+                Json(SolveRequest {
+                    solver: solver.to_owned(),
+                    algorithm: None,
+                    implementation: Some("safe".to_owned()),
+                    batch_size_hint: 1,
+                    challenge,
+                }),
+            )
+            .await;
+            let Err((status, Json(error))) = outcome else {
+                anyhow::bail!("{solver} invalid input was accepted");
+            };
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{solver}: {}", error.error);
+        }
+        super::http::solve(
+            State(state),
             Json(SolveRequest {
-                solver: solver.to_owned(),
+                solver: "altcha".to_owned(),
                 algorithm: None,
                 implementation: Some("safe".to_owned()),
                 batch_size_hint: 1,
-                challenge,
+                challenge: serde_json::json!({
+                    "algorithm": "SHA-256",
+                    "challenge": "00".repeat(32),
+                    "maxnumber": 0,
+                    "salt": "valid",
+                    "signature": "signed"
+                }),
             }),
         )
-        .await;
-        let Err((status, Json(error))) = outcome else {
-            anyhow::bail!("{solver} invalid input was accepted");
-        };
-        assert_eq!(status, StatusCode::BAD_REQUEST, "{solver}: {}", error.error);
-    }
-    let exhausted = super::http::solve(
-        State(state),
-        Json(SolveRequest {
-            solver: "altcha".to_owned(),
-            algorithm: None,
-            implementation: Some("safe".to_owned()),
-            batch_size_hint: 1,
-            challenge: serde_json::json!({
-                "algorithm": "SHA-256",
-                "challenge": "00".repeat(32),
-                "maxnumber": 0,
-                "salt": "valid",
-                "signature": "signed"
-            }),
-        }),
-    )
-    .await;
+        .await
+    };
     let Err((status, Json(_))) = exhausted else {
         anyhow::bail!("one-attempt ALTCHA control challenge unexpectedly succeeded");
     };
@@ -236,10 +237,13 @@ async fn gpu_worker_releases_permit_before_reply() -> anyhow::Result<()> {
         drop(permit);
         let _ = done.send(());
     });
-    let permit = admission.acquire("anubis-hashx").await?;
-    assert_eq!(admission.snapshot().running_requests, 1);
     let (done_tx, done_rx) = oneshot::channel();
-    tx.send((permit, done_tx)).await?;
+    tx.send({
+        let permit = admission.acquire("anubis-hashx").await?;
+        assert_eq!(admission.snapshot().running_requests, 1);
+        (permit, done_tx)
+    })
+    .await?;
     done_rx.await?;
     assert_eq!(admission.snapshot().running_requests, 0);
     assert!(admission.try_acquire("protocol:friendlycaptcha").is_some());
@@ -252,6 +256,10 @@ async fn gpu_worker_releases_permit_before_reply() -> anyhow::Result<()> {
 /// actual public /stats schema while a different GPU family holds the gate.
 #[cfg(feature = "gpu")]
 #[tokio::test]
+#[expect(
+    clippy::significant_drop_tightening,
+    reason = "The spawned waiter must remain live while queue state is observed, then be cancelled and joined; moving its construction or dropping it early changes the test"
+)]
 async fn gpu_queue_stats_include_semaphore_waiters_and_cancellations() -> anyhow::Result<()> {
     let state = Arc::new(
         AppState::initialize(Config {
@@ -268,31 +276,33 @@ async fn gpu_queue_stats_include_semaphore_waiters_and_cancellations() -> anyhow
     );
     let active = state.gpu_admission.acquire("anubis-sha256").await?;
     let gate = state.gpu_admission.clone();
-    let waiter = tokio::spawn(async move { gate.acquire("protocol:friendlycaptcha").await });
-    tokio::time::timeout(std::time::Duration::from_secs(2), async {
-        while state.gpu_admission.snapshot().waiting_requests != 1 {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await?;
-    let Json(response) = stats(State(state.clone())).await;
-    let snapshot = serde_json::to_value(response)?;
-    assert_eq!(snapshot["gpu"]["waiting_requests"], 1);
-    assert_eq!(snapshot["gpu"]["running_requests"], 1);
-    assert_eq!(
-        snapshot["gpu"]["protocols"]["protocol:friendlycaptcha"]["waiting_requests"],
-        1
-    );
-    assert_eq!(
-        snapshot["gpu"]["protocols"]["anubis-sha256"]["running_requests"],
-        1
-    );
-    assert_eq!(
-        snapshot["gpu_idle_anubis_sha256_solve_ms_by_difficulty"],
-        serde_json::json!({})
-    );
-    waiter.abort();
-    let _ = waiter.await;
+    {
+        let waiter = tokio::spawn(async move { gate.acquire("protocol:friendlycaptcha").await });
+        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            while state.gpu_admission.snapshot().waiting_requests != 1 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await?;
+        let Json(response) = stats(State(state.clone())).await;
+        let snapshot = serde_json::to_value(response)?;
+        assert_eq!(snapshot["gpu"]["waiting_requests"], 1);
+        assert_eq!(snapshot["gpu"]["running_requests"], 1);
+        assert_eq!(
+            snapshot["gpu"]["protocols"]["protocol:friendlycaptcha"]["waiting_requests"],
+            1
+        );
+        assert_eq!(
+            snapshot["gpu"]["protocols"]["anubis-sha256"]["running_requests"],
+            1
+        );
+        assert_eq!(
+            snapshot["gpu_idle_anubis_sha256_solve_ms_by_difficulty"],
+            serde_json::json!({})
+        );
+        waiter.abort();
+        assert!(waiter.await.is_err_and(|error| error.is_cancelled()));
+    }
     assert_eq!(state.gpu_admission.snapshot().waiting_requests, 0);
     drop(active);
     let Json(response) = stats(State(state)).await;
@@ -311,91 +321,92 @@ async fn friendlycaptcha_v1_http_dispatch_and_cpu_only_policy() -> anyhow::Resul
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     // v1, two subpuzzles, difficulty zero, otherwise zeroed 32-byte header.
     const PUZZLE: &str = "testing.AAAAAAAAAAAAAAAAAQACAAAAAAAAAAAAAAAAAAAAAAA=";
-    let state = Arc::new(
-        AppState::initialize(Config {
-            cpu_workers: 2,
-            cpu_workers_per_request: 1,
-            kdf_memory_budget_mib: Some(128),
-            cpu_calibration_hashes: 8_192,
-            #[cfg(feature = "gpu")]
-            gpu_calibration_hashes: 8_192,
-            gpu_enabled: false,
-            gpu_policy: GpuPolicy::CpuOnly,
-            routing_calibration: None,
-        })
-        .await?,
-    );
-    let Json(snapshot) = stats(State(state.clone())).await;
-    let advertised = serde_json::to_value(snapshot)?;
-    assert!(
-        advertised["available_solvers"]
+    let result = {
+        let state = Arc::new(
+            AppState::initialize(Config {
+                cpu_workers: 2,
+                cpu_workers_per_request: 1,
+                kdf_memory_budget_mib: Some(128),
+                cpu_calibration_hashes: 8_192,
+                #[cfg(feature = "gpu")]
+                gpu_calibration_hashes: 8_192,
+                gpu_enabled: false,
+                gpu_policy: GpuPolicy::CpuOnly,
+                routing_calibration: None,
+            })
+            .await?,
+        );
+        let Json(snapshot) = stats(State(state.clone())).await;
+        let advertised = serde_json::to_value(snapshot)?;
+        assert!(
+            advertised["available_solvers"]
+                .as_array()
+                .context("available solvers are an array")?
+                .iter()
+                .any(|entry| entry == "friendlycaptcha")
+        );
+        let capabilities = advertised["solver_capabilities"]
             .as_array()
-            .context("available solvers are an array")?
+            .context("solver capabilities are an array")?;
+        let capability = capabilities
             .iter()
-            .any(|entry| entry == "friendlycaptcha")
-    );
-    let capabilities = advertised["solver_capabilities"]
-        .as_array()
-        .context("solver capabilities are an array")?;
-    let capability = capabilities
-        .iter()
-        .find(|entry| entry["solver"] == "friendlycaptcha")
-        .context("Friendly Captcha capability missing")?;
-    assert_eq!(capability["algorithms"], serde_json::json!(["blake2b-256"]));
-    assert_eq!(capability["difficulty_min"], 0);
-    assert_eq!(capability["difficulty_max"], 255);
-    assert_eq!(capability["counter_mode"], "indexed-u32-le");
-    assert_eq!(capability["counter_max"], u64::from(u32::MAX));
-    assert_eq!(
-        capability["implementations"],
-        serde_json::json!(["auto", "safe"])
-    );
+            .find(|entry| entry["solver"] == "friendlycaptcha")
+            .context("Friendly Captcha capability missing")?;
+        assert_eq!(capability["algorithms"], serde_json::json!(["blake2b-256"]));
+        assert_eq!(capability["difficulty_min"], 0);
+        assert_eq!(capability["difficulty_max"], 255);
+        assert_eq!(capability["counter_mode"], "indexed-u32-le");
+        assert_eq!(capability["counter_max"], u64::from(u32::MAX));
+        assert_eq!(
+            capability["implementations"],
+            serde_json::json!(["auto", "safe"])
+        );
 
-    for implementation in [None, Some("safe".to_owned())] {
-        let request = SolveRequest {
-            solver: "friendlycaptcha".to_owned(),
-            algorithm: None,
-            implementation,
-            batch_size_hint: 1,
-            challenge: serde_json::json!({"puzzle": PUZZLE}),
-        };
-        let Json(response) =
-            solve(State(state.clone()), Json(request))
-                .await
-                .map_err(|(status, Json(err))| {
+        for implementation in [None, Some("safe".to_owned())] {
+            let request = SolveRequest {
+                solver: "friendlycaptcha".to_owned(),
+                algorithm: None,
+                implementation,
+                batch_size_hint: 1,
+                challenge: serde_json::json!({"puzzle": PUZZLE}),
+            };
+            let Json(response) = solve(State(state.clone()), Json(request)).await.map_err(
+                |(status, Json(err))| {
                     anyhow::anyhow!(
                         "Friendly Captcha v1 HTTP dispatch returned {status}: {}",
                         err.error
                     )
-                })?;
-        assert_eq!(response.solver, "friendlycaptcha");
-        assert_eq!(response.backend, "cpu");
-        assert_eq!(
-            response.implementation.as_deref(),
-            Some("rustcrypto-blake2b")
-        );
-        assert_eq!(response.answer["solution_count"], 2);
-        assert!(response.answer["attempted_nonces"].as_u64().is_some());
-        let encoded = response.answer["response"]
-            .as_str()
-            .context("missing original Friendly Captcha response")?;
-        assert!(encoded.starts_with(&format!("{PUZZLE}.")));
-        let fields: Vec<_> = encoded.split('.').collect();
-        assert_eq!(fields.len(), 4);
-        let solutions = STANDARD.decode(fields[2])?;
-        assert!(challenge_protocols::classic_pow::verify_friendlycaptcha_v1(
-            PUZZLE, &solutions,
-        )?);
-    }
+                },
+            )?;
+            assert_eq!(response.solver, "friendlycaptcha");
+            assert_eq!(response.backend, "cpu");
+            assert_eq!(
+                response.implementation.as_deref(),
+                Some("rustcrypto-blake2b")
+            );
+            assert_eq!(response.answer["solution_count"], 2);
+            assert!(response.answer["attempted_nonces"].as_u64().is_some());
+            let encoded = response.answer["response"]
+                .as_str()
+                .context("missing original Friendly Captcha response")?;
+            assert!(encoded.starts_with(&format!("{PUZZLE}.")));
+            let fields: Vec<_> = encoded.split('.').collect();
+            assert_eq!(fields.len(), 4);
+            let solutions = STANDARD.decode(fields[2])?;
+            assert!(challenge_protocols::classic_pow::verify_friendlycaptcha_v1(
+                PUZZLE, &solutions,
+            )?);
+        }
 
-    let unsupported = SolveRequest {
-        solver: "friendlycaptcha".to_owned(),
-        algorithm: None,
-        implementation: Some("wgpu".to_owned()),
-        batch_size_hint: 1,
-        challenge: serde_json::json!({"puzzle": PUZZLE}),
+        let unsupported = SolveRequest {
+            solver: "friendlycaptcha".to_owned(),
+            algorithm: None,
+            implementation: Some("wgpu".to_owned()),
+            batch_size_hint: 1,
+            challenge: serde_json::json!({"puzzle": PUZZLE}),
+        };
+        solve(State(state), Json(unsupported)).await
     };
-    let result = solve(State(state), Json(unsupported)).await;
     assert!(matches!(result, Err((StatusCode::BAD_REQUEST, _))));
     Ok(())
 }
@@ -470,89 +481,93 @@ async fn friendlycaptcha_gpu_auto_forced_and_cpu_fallback_http() -> anyhow::Resu
     header[15] = 128;
     header[24..32].copy_from_slice(b"nonce123");
     let puzzle = format!("fixture.{}", STANDARD.encode(header));
-    let state = Arc::new(
-        AppState::initialize(Config {
-            cpu_workers: 4,
-            cpu_workers_per_request: 4,
-            kdf_memory_budget_mib: Some(128),
-            cpu_calibration_hashes: 8_192,
-            gpu_calibration_hashes: 8_192,
-            gpu_enabled: true,
-            gpu_policy: GpuPolicy::PreferGpu,
-            routing_calibration: None,
-        })
-        .await?,
-    );
-    assert!(
-        state.general_gpu_has_native_u64(),
-        "Friendly v1 needs a Vulkan GPU with SHADER_INT64"
-    );
-    let Json(snapshot) = stats(State(state.clone())).await;
-    let capabilities = serde_json::to_value(snapshot)?;
-    let friendly = capabilities["solver_capabilities"]
-        .as_array()
-        .context("solver_capabilities")?
-        .iter()
-        .find(|capability| capability["solver"] == "friendlycaptcha")
-        .context("Friendly capability missing")?;
-    assert_eq!(
-        friendly["implementations"],
-        serde_json::json!(["auto", "safe", "wgpu"])
-    );
     // Dedicated Anubis and general Friendly GPU workers must coexist on the
     // same live WGPU device, not merely pass isolated kernel tests.
     let anubis_challenge = anubis::Challenge {
         data: "x".repeat(128),
         difficulty: 2,
     };
-    let Json(anubis_before) = solve(
-        State(state.clone()),
-        Json(SolveRequest {
-            solver: "anubis-gpu".to_owned(),
-            algorithm: None,
-            implementation: None,
-            batch_size_hint: 1,
-            challenge: serde_json::json!({
-                "data": anubis_challenge.data.clone(),
-                "difficulty": anubis_challenge.difficulty,
+    let (anubis_before_ms, anubis_after) = {
+        let state = Arc::new(
+            AppState::initialize(Config {
+                cpu_workers: 4,
+                cpu_workers_per_request: 4,
+                kdf_memory_budget_mib: Some(128),
+                cpu_calibration_hashes: 8_192,
+                gpu_calibration_hashes: 8_192,
+                gpu_enabled: true,
+                gpu_policy: GpuPolicy::PreferGpu,
+                routing_calibration: None,
+            })
+            .await?,
+        );
+        assert!(
+            state.general_gpu_has_native_u64(),
+            "Friendly v1 needs a Vulkan GPU with SHADER_INT64"
+        );
+        let Json(snapshot) = stats(State(state.clone())).await;
+        let capabilities = serde_json::to_value(snapshot)?;
+        let friendly = capabilities["solver_capabilities"]
+            .as_array()
+            .context("solver_capabilities")?
+            .iter()
+            .find(|capability| capability["solver"] == "friendlycaptcha")
+            .context("Friendly capability missing")?;
+        assert_eq!(
+            friendly["implementations"],
+            serde_json::json!(["auto", "safe", "wgpu"])
+        );
+        let Json(anubis_before) = solve(
+            State(state.clone()),
+            Json(SolveRequest {
+                solver: "anubis-gpu".to_owned(),
+                algorithm: None,
+                implementation: None,
+                batch_size_hint: 1,
+                challenge: serde_json::json!({
+                    "data": anubis_challenge.data.clone(),
+                    "difficulty": anubis_challenge.difficulty,
+                }),
             }),
-        }),
-    )
-    .await
-    .map_err(|(status, Json(err))| {
-        anyhow::anyhow!("shared Anubis GPU HTTP {status}: {}", err.error)
-    })?;
-    assert_eq!(anubis_before.backend, "gpu");
-    let first_answer: anubis::Answer = serde_json::from_value(anubis_before.answer)?;
-    assert!(anubis::verify(&anubis_challenge, &first_answer));
-
-    verify_friendly_gpu_variants(state.clone(), &puzzle).await?;
-    let Json(anubis_after) = solve(
-        State(state),
-        Json(SolveRequest {
-            solver: "anubis-gpu".to_owned(),
-            algorithm: None,
-            implementation: None,
-            batch_size_hint: 1,
-            challenge: serde_json::json!({
-                "data": anubis_challenge.data.clone(),
-                "difficulty": anubis_challenge.difficulty,
-            }),
-        }),
-    )
-    .await
-    .map_err(|(status, Json(err))| {
-        anyhow::anyhow!(
-            "shared Anubis GPU reuse after Friendly {status}: {}",
-            err.error
         )
-    })?;
+        .await
+        .map_err(|(status, Json(err))| {
+            anyhow::anyhow!("shared Anubis GPU HTTP {status}: {}", err.error)
+        })?;
+        assert_eq!(anubis_before.backend, "gpu");
+        let first_answer: anubis::Answer = serde_json::from_value(anubis_before.answer)?;
+        assert!(anubis::verify(&anubis_challenge, &first_answer));
+
+        verify_friendly_gpu_variants(state.clone(), &puzzle).await?;
+        let Json(anubis_after) = solve(
+            State(state.clone()),
+            Json(SolveRequest {
+                solver: "anubis-gpu".to_owned(),
+                algorithm: None,
+                implementation: None,
+                batch_size_hint: 1,
+                challenge: serde_json::json!({
+                    "data": anubis_challenge.data.clone(),
+                    "difficulty": anubis_challenge.difficulty,
+                }),
+            }),
+        )
+        .await
+        .map_err(|(status, Json(err))| {
+            anyhow::anyhow!(
+                "shared Anubis GPU reuse after Friendly {status}: {}",
+                err.error
+            )
+        })?;
+        drop(state);
+        (anubis_before.total_ms, anubis_after)
+    };
     assert_eq!(anubis_after.backend, "gpu");
     let final_answer: anubis::Answer = serde_json::from_value(anubis_after.answer)?;
     assert!(anubis::verify(&anubis_challenge, &final_answer));
     println!(
-        "SHARED_WGPU_HTTP anubis_before_ms={:.4} anubis_after_ms={:.4}",
-        anubis_before.total_ms, anubis_after.total_ms
+        "SHARED_WGPU_HTTP anubis_before_ms={anubis_before_ms:.4} anubis_after_ms={:.4}",
+        anubis_after.total_ms
     );
     Ok(())
 }
@@ -1167,6 +1182,7 @@ async fn sha256_gpu_policy_idle_busy_queued_and_forced() -> anyhow::Result<()> {
     assert_eq!(recovered.backend, "gpu", "GPU should be reusable");
 
     verify_cerberus_gpu_policy(&mut state).await?;
+    drop(state);
     Ok(())
 }
 
@@ -1282,6 +1298,7 @@ async fn capjs_mixed_gpu_sha_with_cpu_hashwx_and_rsw() -> anyhow::Result<()> {
         .await?;
     assert_eq!(cpu.backend, "cpu");
     verify(&cpu.answer)?;
+    drop(state);
     Ok(())
 }
 
@@ -1357,6 +1374,7 @@ async fn altcha_sha64_auto_gpu_and_policy_overrides_match_cpu() -> anyhow::Resul
             assert_eq!(forced.answer["derivedKey"], reference.answer["derivedKey"]);
         }
     }
+    drop(state);
     Ok(())
 }
 
@@ -1423,6 +1441,7 @@ async fn altcha_v1_gpu_first_cpu_only_and_forced_full_digest() -> anyhow::Result
             state.config.gpu_policy = GpuPolicy::PreferGpu;
         }
     }
+    drop(state);
     Ok(())
 }
 
@@ -1476,6 +1495,7 @@ async fn linear_sha1_gpu_first_cpu_only_and_explicit_override() -> anyhow::Resul
         .await?;
     assert_eq!(forced.backend, "gpu");
     verify(&forced)?;
+    drop(state);
     Ok(())
 }
 
