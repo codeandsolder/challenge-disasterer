@@ -189,20 +189,23 @@ mod tests {
         let cpu = Arc::new(Semaphore::new(0));
         let memory = Arc::new(Semaphore::new(16));
         let (registered, ready) = tokio::sync::oneshot::channel();
-        let job = tokio::spawn({
-            let admission = Arc::clone(&admission);
-            let cpu = Arc::clone(&cpu);
-            let memory = Arc::clone(&memory);
-            async move {
-                let _in_flight = admission.enter();
-                let _ = registered.send(());
-                Reservation::acquire(&cpu, Some(&memory), Some(16), Some(8 * 1024 * 1024), 2).await
-            }
-        });
-        ready.await?;
-        assert_eq!(admission.count(), 1);
-        job.abort();
-        assert!(job.await.is_err());
+        {
+            let job = tokio::spawn({
+                let admission = Arc::clone(&admission);
+                let cpu = Arc::clone(&cpu);
+                let memory = Arc::clone(&memory);
+                async move {
+                    let _in_flight = admission.enter();
+                    let _ = registered.send(());
+                    Reservation::acquire(&cpu, Some(&memory), Some(16), Some(8 * 1024 * 1024), 2)
+                        .await
+                }
+            });
+            ready.await?;
+            assert_eq!(admission.count(), 1);
+            job.abort();
+            assert!(job.await.is_err_and(|error| error.is_cancelled()));
+        }
         assert_eq!(admission.count(), 0);
         assert_eq!(memory.available_permits(), 16);
         Ok(())

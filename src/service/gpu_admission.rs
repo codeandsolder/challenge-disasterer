@@ -251,19 +251,22 @@ mod tests {
         let active = gate.acquire("anubis-sha256").await?;
         let a = gate.clone();
         let b = gate.clone();
-        let hashx = tokio::spawn(async move { a.acquire("anubis-hashx").await });
-        wait_for_depth(&gate, 1).await?;
-        let friendly = tokio::spawn(async move { b.acquire("protocol:friendlycaptcha").await });
-        wait_for_depth(&gate, 2).await?;
-        let snapshot = gate.snapshot();
-        assert_eq!(snapshot.running_requests, 1);
-        assert_eq!(snapshot.protocols["anubis-hashx"].waiting_requests, 1);
-        assert_eq!(
-            snapshot.protocols["protocol:friendlycaptcha"].waiting_requests,
-            1
-        );
-        hashx.abort();
-        let _ = hashx.await;
+        let friendly = {
+            let hashx = tokio::spawn(async move { a.acquire("anubis-hashx").await });
+            wait_for_depth(&gate, 1).await?;
+            let friendly = tokio::spawn(async move { b.acquire("protocol:friendlycaptcha").await });
+            wait_for_depth(&gate, 2).await?;
+            let snapshot = gate.snapshot();
+            assert_eq!(snapshot.running_requests, 1);
+            assert_eq!(snapshot.protocols["anubis-hashx"].waiting_requests, 1);
+            assert_eq!(
+                snapshot.protocols["protocol:friendlycaptcha"].waiting_requests,
+                1
+            );
+            hashx.abort();
+            assert!(hashx.await.is_err_and(|error| error.is_cancelled()));
+            friendly
+        };
         wait_for_depth(&gate, 1).await?;
         assert_eq!(gate.snapshot().protocols["anubis-hashx"].cancelled_waits, 1);
         drop(active);
@@ -322,13 +325,13 @@ mod tests {
         let gate = GpuAdmission::new();
         let active = gate
             .try_acquire("anubis-sha256")
-            .ok_or(anyhow::anyhow!("idle slot"))?;
+            .ok_or_else(|| anyhow::anyhow!("idle slot"))?;
         assert!(gate.try_acquire("protocol:altcha").is_none());
         assert_eq!(gate.snapshot().waiting_requests, 0);
         drop(active);
         let altcha = gate
             .try_acquire("protocol:altcha")
-            .ok_or(anyhow::anyhow!("freed slot"))?;
+            .ok_or_else(|| anyhow::anyhow!("freed slot"))?;
         assert_eq!(
             gate.snapshot().protocols["protocol:altcha"].running_requests,
             1
@@ -340,10 +343,10 @@ mod tests {
     #[tokio::test]
     async fn dropped_worker_channel_releases_the_slot() -> anyhow::Result<()> {
         let gate = GpuAdmission::new();
-        let permit = gate.acquire("protocol:cerberus").await?;
         let (tx, rx) = tokio::sync::mpsc::channel::<GpuPermit>(1);
         drop(rx);
-        let error = tx.send(permit).await;
+        let error = tx.send(gate.acquire("protocol:cerberus").await?).await;
+        assert!(error.is_err());
         drop(error);
         assert_eq!(gate.snapshot().running_requests, 0);
         assert_eq!(
