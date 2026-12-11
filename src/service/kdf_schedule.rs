@@ -204,7 +204,8 @@ mod tests {
             ready.await?;
             assert_eq!(admission.count(), 1);
             job.abort();
-            assert!(job.await.is_err_and(|error| error.is_cancelled()));
+            let joined = job.await;
+            assert!(joined.is_err_and(|error| error.is_cancelled()));
         }
         assert_eq!(admission.count(), 0);
         assert_eq!(memory.available_permits(), 16);

@@ -297,7 +297,8 @@ async fn gpu_queue_stats_include_semaphore_waiters_and_cancellations() -> anyhow
             serde_json::json!({})
         );
         waiter.abort();
-        assert!(waiter.await.is_err_and(|error| error.is_cancelled()));
+        let joined = waiter.await;
+        assert!(joined.is_err_and(|error| error.is_cancelled()));
     }
     assert_eq!(state.gpu_admission.snapshot().waiting_requests, 0);
     drop(active);
@@ -536,7 +537,7 @@ async fn friendlycaptcha_gpu_auto_forced_and_cpu_fallback_http() -> anyhow::Resu
 
         verify_friendly_gpu_variants(state.clone(), &puzzle).await?;
         let Json(anubis_after) = solve(
-            State(state),
+            State(state.clone()),
             Json(SolveRequest {
                 solver: "anubis-gpu".to_owned(),
                 algorithm: None,
@@ -555,14 +556,15 @@ async fn friendlycaptcha_gpu_auto_forced_and_cpu_fallback_http() -> anyhow::Resu
                 err.error
             )
         })?;
+        drop(state);
         (anubis_before.total_ms, anubis_after)
     };
     assert_eq!(anubis_after.backend, "gpu");
     let final_answer: anubis::Answer = serde_json::from_value(anubis_after.answer)?;
     assert!(anubis::verify(&anubis_challenge, &final_answer));
     println!(
-        "SHARED_WGPU_HTTP anubis_before_ms={:.4} anubis_after_ms={:.4}",
-        anubis_before_ms, anubis_after.total_ms
+        "SHARED_WGPU_HTTP anubis_before_ms={anubis_before_ms:.4} anubis_after_ms={:.4}",
+        anubis_after.total_ms
     );
     Ok(())
 }

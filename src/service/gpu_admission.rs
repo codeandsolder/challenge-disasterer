@@ -264,7 +264,8 @@ mod tests {
                 1
             );
             hashx.abort();
-            assert!(hashx.await.is_err_and(|error| error.is_cancelled()));
+            let joined = hashx.await;
+            assert!(joined.is_err_and(|error| error.is_cancelled()));
             friendly
         };
         wait_for_depth(&gate, 1).await?;
