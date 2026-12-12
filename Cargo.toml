@@ -14,9 +14,9 @@ axum = "0.8"
 bytemuck = { version = "1", features = ["derive"], optional = true }
 clap = { version = "4", features = ["derive"] }
 hex = "0.4"
-challenge-hashx = { git = "https://github.com/codeandsolder/challenge-solvers", rev = "35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0", default-features = false }
-challenge-solvers = { git = "https://github.com/codeandsolder/challenge-solvers", rev = "35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0", default-features = false, features = ["std", "runtime-dispatch", "all-challenges"] }
-challenge-protocols = { git = "https://github.com/codeandsolder/challenge-solvers", rev = "35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0", default-features = false }
+challenge-hashx = { git = "https://github.com/codeandsolder/challenge-solvers", rev = "ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6", default-features = false }
+challenge-solvers = { git = "https://github.com/codeandsolder/challenge-solvers", rev = "ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6", default-features = false, features = ["std", "runtime-dispatch", "all-challenges"] }
+challenge-protocols = { git = "https://github.com/codeandsolder/challenge-solvers", rev = "ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6", default-features = false }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -58,7 +58,7 @@ todo = "deny"
 unimplemented = "deny"
 
 [workspace.dependencies]
-hashwx = { git = "https://github.com/codeandsolder/hashwx-rs", rev = "b46b378410cccc6eda25be6e2d88d106247238d9", default-features = false, features = ["native", "hashx"] }
+hashwx = { git = "https://github.com/codeandsolder/hashwx-rs", rev = "13138c349c6917467dc43ef65440a47e8d021a2f", default-features = false, features = ["native", "hashx"] }
 
 [patch.crates-io]
 zlib-rs = { git = "https://github.com/codeandsolder/zlib-rs-fast.git", rev = "1ec3a5612ee28803a7756fa52bd013389507a2db" }

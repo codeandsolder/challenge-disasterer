@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-challenge-solvers = { git = "https://github.com/codeandsolder/challenge-solvers", rev = "35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0", default-features = false, features = ["std", "compare-64bit"] }
+challenge-solvers = { git = "https://github.com/codeandsolder/challenge-solvers", rev = "ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6", default-features = false, features = ["std", "compare-64bit"] }
 serde_json = "1"
 
 [lints]

@@ -20,4 +20,4 @@ anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-current = { package = "challenge-solvers", git = "https://github.com/codeandsolder/challenge-solvers", rev = "35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0", default-features = true, features = ["compare-64bit"] }
+current = { package = "challenge-solvers", git = "https://github.com/codeandsolder/challenge-solvers", rev = "ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6", default-features = true, features = ["compare-64bit"] }

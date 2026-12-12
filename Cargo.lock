@@ -85,7 +85,7 @@ dependencies = [
 [[package]]
 name = "anubis-argon2"
 version = "0.1.0"
-source = "git+https://github.com/codeandsolder/challenge-solvers?rev=35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0#35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0"
+source = "git+https://github.com/codeandsolder/challenge-solvers?rev=ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6#ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6"
 dependencies = [
  "blake2",
 ]
@@ -517,7 +517,7 @@ dependencies = [
 [[package]]
 name = "challenge-hashx"
 version = "0.1.0"
-source = "git+https://github.com/codeandsolder/challenge-solvers?rev=35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0#35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0"
+source = "git+https://github.com/codeandsolder/challenge-solvers?rev=ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6#ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -532,7 +532,7 @@ dependencies = [
 [[package]]
 name = "challenge-protocols"
 version = "0.1.0"
-source = "git+https://github.com/codeandsolder/challenge-solvers?rev=35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0#35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0"
+source = "git+https://github.com/codeandsolder/challenge-solvers?rev=ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6#ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6"
 dependencies = [
  "anubis-argon2",
  "anyhow",
@@ -559,7 +559,7 @@ dependencies = [
 [[package]]
 name = "challenge-solvers"
 version = "0.1.0"
-source = "git+https://github.com/codeandsolder/challenge-solvers?rev=35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0#35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0"
+source = "git+https://github.com/codeandsolder/challenge-solvers?rev=ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6#ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6"
 dependencies = [
  "async-lock",
  "blake3",
@@ -1299,7 +1299,7 @@ dependencies = [
 [[package]]
 name = "hashwx"
 version = "0.1.0"
-source = "git+https://github.com/codeandsolder/hashwx-rs?rev=b46b378410cccc6eda25be6e2d88d106247238d9#b46b378410cccc6eda25be6e2d88d106247238d9"
+source = "git+https://github.com/codeandsolder/hashwx-rs?rev=13138c349c6917467dc43ef65440a47e8d021a2f#13138c349c6917467dc43ef65440a47e8d021a2f"
 dependencies = [
  "arrayvec",
  "blake2",
@@ -2710,7 +2710,7 @@ dependencies = [
 [[package]]
 name = "scrypt-fast"
 version = "0.1.0"
-source = "git+https://github.com/codeandsolder/challenge-solvers?rev=35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0#35c44aecdc1b1516f7c158b0a9b30bfd2b8a2cf0"
+source = "git+https://github.com/codeandsolder/challenge-solvers?rev=ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6#ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6"
 dependencies = [
  "pbkdf2",
  "scrypt",
