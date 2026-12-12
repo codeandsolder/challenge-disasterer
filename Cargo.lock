@@ -85,7 +85,7 @@ dependencies = [
 [[package]]
 name = "anubis-argon2"
 version = "0.1.0"
-source = "git+https://github.com/codeandsolder/challenge-solvers?rev=ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6#ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6"
+source = "git+https://github.com/codeandsolder/challenge-solvers?rev=733ff8ae84cfe380d4c12f6640edd29055f55574#733ff8ae84cfe380d4c12f6640edd29055f55574"
 dependencies = [
  "blake2",
 ]
@@ -517,7 +517,7 @@ dependencies = [
 [[package]]
 name = "challenge-hashx"
 version = "0.1.0"
-source = "git+https://github.com/codeandsolder/challenge-solvers?rev=ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6#ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6"
+source = "git+https://github.com/codeandsolder/challenge-solvers?rev=733ff8ae84cfe380d4c12f6640edd29055f55574#733ff8ae84cfe380d4c12f6640edd29055f55574"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -532,7 +532,7 @@ dependencies = [
 [[package]]
 name = "challenge-protocols"
 version = "0.1.0"
-source = "git+https://github.com/codeandsolder/challenge-solvers?rev=ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6#ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6"
+source = "git+https://github.com/codeandsolder/challenge-solvers?rev=733ff8ae84cfe380d4c12f6640edd29055f55574#733ff8ae84cfe380d4c12f6640edd29055f55574"
 dependencies = [
  "anubis-argon2",
  "anyhow",
@@ -559,7 +559,7 @@ dependencies = [
 [[package]]
 name = "challenge-solvers"
 version = "0.1.0"
-source = "git+https://github.com/codeandsolder/challenge-solvers?rev=ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6#ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6"
+source = "git+https://github.com/codeandsolder/challenge-solvers?rev=733ff8ae84cfe380d4c12f6640edd29055f55574#733ff8ae84cfe380d4c12f6640edd29055f55574"
 dependencies = [
  "async-lock",
  "blake3",
@@ -2710,7 +2710,7 @@ dependencies = [
 [[package]]
 name = "scrypt-fast"
 version = "0.1.0"
-source = "git+https://github.com/codeandsolder/challenge-solvers?rev=ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6#ebddda1a22edf30d3ec6d806417a3b81ba1ea1d6"
+source = "git+https://github.com/codeandsolder/challenge-solvers?rev=733ff8ae84cfe380d4c12f6640edd29055f55574#733ff8ae84cfe380d4c12f6640edd29055f55574"
 dependencies = [
  "pbkdf2",
  "scrypt",
