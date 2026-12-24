@@ -132,7 +132,7 @@ dependencies = [
 [[package]]
 name = "challenge-solvers"
 version = "0.1.0"
-source = "git+https://github.com/codeandsolder/challenge-solvers?rev=c31db77c0afdbd872d066f48c532cb5a43546004#c31db77c0afdbd872d066f48c532cb5a43546004"
+source = "git+https://github.com/codeandsolder/challenge-solvers?rev=97612077c5416c0edbf88e4f83fc7e81a3278dae#97612077c5416c0edbf88e4f83fc7e81a3278dae"
 dependencies = [
  "blake3",
  "cfg-if",
