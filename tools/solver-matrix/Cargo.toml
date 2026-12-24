@@ -14,8 +14,8 @@ hashwx = { workspace = true }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 num-bigint = "0.5"
-challenge-solvers = { git = "https://github.com/codeandsolder/challenge-solvers", rev = "c31db77c0afdbd872d066f48c532cb5a43546004", features = ["all-challenges", "compare-64bit", "internals"] }
-challenge-protocols = { git = "https://github.com/codeandsolder/challenge-solvers", rev = "c31db77c0afdbd872d066f48c532cb5a43546004", default-features = false }
+challenge-solvers = { git = "https://github.com/codeandsolder/challenge-solvers", rev = "97612077c5416c0edbf88e4f83fc7e81a3278dae", features = ["all-challenges", "compare-64bit", "internals"] }
+challenge-protocols = { git = "https://github.com/codeandsolder/challenge-solvers", rev = "97612077c5416c0edbf88e4f83fc7e81a3278dae", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha1 = { version = "0.11", default-features = false }
